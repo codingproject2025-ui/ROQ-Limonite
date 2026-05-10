@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROQ PDF to Excel Extractor v4</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f0; color: #2c2c2a; line-height: 1.6;
+    padding: 24px; min-height: 100vh;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+  header { margin-bottom: 24px; }
+  h1 { font-size: 24px; font-weight: 500; margin-bottom: 6px; }
+  .subtitle { color: #5f5e5a; font-size: 14px; }
+  .card {
+    background: #fff; border: 1px solid #d3d1c7;
+    border-radius: 12px; padding: 24px; margin-bottom: 16px;
+  }
+  .drop-zone {
+    border: 2px dashed #b4b2a9; border-radius: 12px;
+    padding: 40px 20px; text-align: center; cursor: pointer;
+    transition: all 0.2s; background: #fafaf7;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: #534ab7; background: #eeedfe;
+  }
+  .drop-zone-icon { font-size: 36px; margin-bottom: 8px; }
+  .drop-zone-text { font-size: 15px; font-weight: 500; margin-bottom: 4px; }
+  .drop-zone-hint { font-size: 13px; color: #5f5e5a; }
+  #fileInput { display: none; }
+  .progress {
+    display: none; margin-top: 12px; background: #f1efe8;
+    border-radius: 8px; height: 6px; overflow: hidden;
+  }
+  .progress.show { display: block; }
+  .progress-bar {
+    height: 100%; background: #534ab7; width: 0;
+    transition: width 0.3s;
+  }
+  .progress-label {
+    display: none; margin-top: 8px; font-size: 13px;
+    color: #5f5e5a; text-align: center;
+  }
+  .progress-label.show { display: block; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  button {
+    background: #2c2c2a; color: white; border: none;
+    padding: 10px 18px; border-radius: 8px;
+    font-size: 14px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s;
+  }
+  button:hover { background: #444441; }
+  button:disabled { background: #b4b2a9; cursor: not-allowed; }
+  button.secondary {
+    background: white; color: #2c2c2a; border: 1px solid #d3d1c7;
+  }
+  button.secondary:hover { background: #f1efe8; }
+  button.danger {
+    background: white; color: #a32d2d; border: 1px solid #f7c1c1;
+  }
+  button.danger:hover { background: #fcebeb; }
+  .file-list {
+    margin-top: 16px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .file-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; background: #fafaf7;
+    border: 1px solid #e8e6df; border-radius: 8px; font-size: 13px;
+  }
+  .file-item.success { border-color: #9fe1cb; background: #e1f5ee; }
+  .file-item.error { border-color: #f7c1c1; background: #fcebeb; }
+  .file-item.processing { border-color: #cecbf6; background: #eeedfe; }
+  .file-name { flex: 1; font-weight: 500; word-break: break-all; }
+  .file-status { font-size: 12px; color: #5f5e5a; }
+  .file-status.success { color: #0f6e56; }
+  .file-status.error { color: #a32d2d; }
+  .file-status.processing { color: #534ab7; }
+  .file-remove {
+    background: none; border: none; color: #5f5e5a;
+    cursor: pointer; font-size: 18px; padding: 0 4px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
+  th, td {
+    text-align: left; padding: 8px 10px;
+    border-bottom: 1px solid #e8e6df; white-space: nowrap;
+  }
+  th { background: #f1efe8; font-weight: 500; position: sticky; top: 0; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.editable { cursor: text; background: #fffef0; }
+  td.editable:hover { background: #faf7d6; }
+  td.editable:focus { outline: 2px solid #534ab7; background: white; }
+  td.empty-warn { background: #fcebeb !important; }
+  .table-wrap { overflow-x: auto; max-height: 500px; }
+  .stat-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px; margin-bottom: 16px;
+  }
+  .stat-card { background: #fafaf7; border-radius: 8px; padding: 12px 16px; }
+  .stat-label { font-size: 12px; color: #5f5e5a; margin-bottom: 4px; }
+  .stat-value { font-size: 22px; font-weight: 500; }
+  .info-box {
+    background: #e6f1fb; border: 1px solid #b5d4f4;
+    border-radius: 8px; padding: 12px 16px;
+    font-size: 13px; margin-bottom: 16px; color: #0c447c;
+  }
+  .warn-box {
+    background: #faeeda; border: 1px solid #fac775;
+    border-radius: 8px; padding: 12px 16px;
+    font-size: 13px; margin-bottom: 16px; color: #633806;
+  }
+  details { margin-top: 12px; font-size: 13px; }
+  summary { cursor: pointer; color: #534ab7; font-weight: 500; padding: 4px 0; }
+  details pre {
+    margin-top: 8px; padding: 12px; background: #f1efe8;
+    border-radius: 8px; font-size: 11px; overflow-x: auto;
+    white-space: pre-wrap; max-height: 300px; overflow-y: auto;
+  }
+  .toggle-row {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 12px; font-size: 13px; color: #5f5e5a;
+  }
+  .toggle-row input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>ROQ PDF to Excel Extractor <span style="font-size: 13px; color: #888; font-weight: 400;">v6</span></h1>
+    <p class="subtitle">Upload Report of Quality dari PT. Anindya — otomatis jadi Excel sesuai format</p>
+  </header>
+
+  <div class="card">
+    <div class="info-box">
+      <strong>Cara pakai:</strong> Drag PDF Report of Quality, klik "Extract Semua", lalu download dalam Excel atau CSV. Sel kuning bisa di-edit. Sel merah = data tidak terbaca, perlu di-input manual.
+    </div>
+
+    <div class="drop-zone" id="dropZone">
+      <div class="drop-zone-icon">📄</div>
+      <div class="drop-zone-text">Klik atau drag PDF di sini</div>
+      <div class="drop-zone-hint">Mendukung multiple file • Diproses lokal di browser</div>
+    </div>
+    <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple>
+
+    <div class="toggle-row">
+      <input type="checkbox" id="forceOcr">
+      <label for="forceOcr">Paksa OCR (gunakan jika hasil parsing kurang akurat)</label>
+    </div>
+
+    <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="progress-label" id="progressLabel"></div>
+
+    <div class="file-list" id="fileList"></div>
+
+    <div class="controls" id="controls" style="display:none;">
+      <button id="extractBtn">Extract Semua</button>
+      <button class="secondary" id="addMoreBtn">Tambah PDF</button>
+      <button class="danger" id="clearBtn">Hapus Semua</button>
+    </div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none;">
+    <div class="warn-box">
+      <strong>💡 Tips:</strong> Sel <span style="background:#fffef0; padding:2px 6px; border-radius:4px;">kuning</span> = bisa di-edit. Sel <span style="background:#fcebeb; padding:2px 6px; border-radius:4px;">merah</span> = kosong, perlu di-input manual. Klik untuk edit, perubahan otomatis tersimpan ke download.
+    </div>
+
+    <div class="stat-grid" id="statGrid"></div>
+
+    <div class="controls" style="margin-top: 0; margin-bottom: 16px;">
+      <button id="downloadXlsxBtn">📥 Download Excel (.xlsx)</button>
+      <button class="secondary" id="downloadCsvBtn">Download CSV</button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="resultTable"></table>
+    </div>
+
+    <details>
+      <summary>Lihat raw text hasil extract (untuk debugging)</summary>
+      <pre id="rawText"></pre>
+    </details>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const COLUMNS = [
+  'Origin Of Goods', 'Quantity', 'Nickel, Ni', 'Cobalt, Co', 'Irone, Fe',
+  'Alumina, Al2O3', 'Calcium Oxide, CaO', 'Chromium(III) Oxide, Cr2O3',
+  'Chromium, Cr', 'Manganese Oxide, MnO', 'Magnesium Oxide, MgO',
+  'Phosporus, P', 'Silicate, SiO2', 'Sulfur, S', 'Moisture Content', 'Sio2/MgO'
+];
+
+// ========== STRATEGI POSITIONAL PARSING ==========
+// Parameter dalam Report of Quality PT. Anindya SELALU urut sebagai berikut:
+// Urutan ini adalah kunci untuk fallback ketika keyword OCR tidak match
+const PARAM_ORDER = [
+  { col: 'Nickel, Ni',                  keywords: ['nickel'],                      range: [0.1, 5.0] },
+  { col: 'Cobalt, Co',                  keywords: ['cobalt'],                      range: [0.001, 0.5] },
+  { col: 'Irone, Fe',                   keywords: ['iron'],                        range: [5.0, 70.0] },
+  { col: 'Alumina, Al2O3',              keywords: ['alumina'],                     range: [0.1, 30.0] },
+  { col: 'Calcium Oxide, CaO',          keywords: ['calcium'],                     range: [0.001, 10.0] },
+  { col: 'Chromium(III) Oxide, Cr2O3',  keywords: ['chromium (iii)', 'chromium(iii)', 'chromium iii'], range: [0.1, 10.0] },
+  { col: 'Chromium, Cr',                keywords: ['chromium'], excludeIfNear: ['oxide', '(iii)', 'iii'], range: [0.1, 10.0] },
+  { col: 'Manganese Oxide, MnO',        keywords: ['manganese'],                   range: [0.01, 5.0] },
+  { col: 'Magnesium Oxide, MgO',        keywords: ['magnesium'],                   range: [0.1, 50.0] },
+  { col: 'Phosporus, P',                keywords: ['phosporus', 'phosphorus', 'phospor'], range: [0.0001, 0.5] },
+  { col: 'Silicate, SiO2',              keywords: ['silicate'],                    range: [0.5, 60.0] },
+  { col: 'Sulfur, S',                   keywords: ['sulfur', 'sulphur'],           range: [0.001, 5.0] },
+  { col: 'Moisture Content',            keywords: ['moisture'],                    range: [1.0, 60.0] },
+  { col: 'Sio2/MgO',                    keywords: ['sio', '/mgo', 'sio2/mgo'],     range: [0.1, 50.0], isLast: true }
+];
+
+let queuedFiles = [];
+let extractedRows = [];
+
+const $ = (id) => document.getElementById(id);
+const dropZone = $('dropZone'), fileInput = $('fileInput'), fileListEl = $('fileList');
+const controls = $('controls'), extractBtn = $('extractBtn');
+const progress = $('progress'), progressBar = $('progressBar'), progressLabel = $('progressLabel');
+const resultCard = $('resultCard'), forceOcrCheckbox = $('forceOcr');
+
+dropZone.addEventListener('click', () => fileInput.click());
+$('addMoreBtn').addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault(); dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files.length) addFiles(e.target.files);
+  fileInput.value = '';
+});
+extractBtn.addEventListener('click', extractAll);
+$('clearBtn').addEventListener('click', () => {
+  queuedFiles = []; extractedRows = []; renderFileList();
+  resultCard.style.display = 'none';
+});
+$('downloadXlsxBtn').addEventListener('click', downloadXlsx);
+$('downloadCsvBtn').addEventListener('click', downloadCsv);
+
+function addFiles(files) {
+  for (const f of files) {
+    if (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')) {
+      queuedFiles.push({ file: f, status: 'pending', message: 'Menunggu' });
+    }
+  }
+  renderFileList();
+}
+
+function renderFileList() {
+  if (!queuedFiles.length) {
+    fileListEl.innerHTML = ''; controls.style.display = 'none'; return;
+  }
+  controls.style.display = 'flex';
+  fileListEl.innerHTML = queuedFiles.map((f, i) => {
+    const cls = f.status;
+    return `<div class="file-item ${cls}">
+      <span class="file-name">${escapeHtml(f.file.name)}</span>
+      <span class="file-status ${cls}">${escapeHtml(f.message)}</span>
+      <button class="file-remove" onclick="removeFile(${i})" title="Hapus">×</button>
+    </div>`;
+  }).join('');
+}
+
+window.removeFile = function(i) { queuedFiles.splice(i, 1); renderFileList(); };
+
+async function extractAll() {
+  if (!queuedFiles.length) return;
+  extractBtn.disabled = true;
+  extractBtn.textContent = 'Memproses...';
+  progress.classList.add('show');
+  progressLabel.classList.add('show');
+  progressBar.style.width = '0%';
+  extractedRows = [];
+
+  for (let i = 0; i < queuedFiles.length; i++) {
+    const item = queuedFiles[i];
+    item.status = 'processing'; item.message = 'Membaca PDF...';
+    renderFileList();
+    progressLabel.textContent = `[${i + 1}/${queuedFiles.length}] ${item.file.name}`;
+
+    try {
+      let text = '', usedOcr = false;
+
+      if (!forceOcrCheckbox.checked) {
+        text = await readPdfText(item.file);
+      }
+
+      if (forceOcrCheckbox.checked || text.trim().length < 100) {
+        item.message = 'OCR (PDF scan terdeteksi)...'; renderFileList();
+        text = await readPdfWithOcr(item.file, (status) => {
+          item.message = `OCR: ${status}`; renderFileList();
+        });
+        usedOcr = true;
+      }
+
+      const row = parseRoqText(text, usedOcr);
+      const hasData = row['Origin Of Goods'] || row['Nickel, Ni'] !== '' || row['Quantity'] !== '';
+      if (!hasData) throw new Error('Tidak menemukan data ROQ di PDF');
+
+      row['_filename'] = item.file.name;
+      row['_rawText'] = text;
+      row['_usedOcr'] = usedOcr;
+      extractedRows.push(row);
+
+      const filled = COLUMNS.filter(c => row[c] !== '' && row[c] != null).length;
+      item.status = 'success';
+      item.message = `✓ ${filled}/${COLUMNS.length} kolom${usedOcr ? ' (OCR)' : ''}`;
+    } catch (err) {
+      item.status = 'error';
+      item.message = '✗ ' + err.message;
+      console.error(err);
+    }
+    renderFileList();
+    progressBar.style.width = `${((i + 1) / queuedFiles.length) * 100}%`;
+  }
+
+  extractBtn.disabled = false;
+  extractBtn.textContent = 'Extract Semua';
+  progressLabel.textContent = 'Selesai!';
+  setTimeout(() => {
+    progress.classList.remove('show');
+    progressLabel.classList.remove('show');
+  }, 1500);
+
+  if (extractedRows.length) {
+    renderResults();
+    resultCard.style.display = 'block';
+  }
+}
+
+async function readPdfText(file) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  let fullText = '';
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    const items = content.items.map(it => ({
+      str: it.str, x: it.transform[4], y: it.transform[5]
+    }));
+    const lines = {};
+    for (const it of items) {
+      const yKey = Math.round(it.y);
+      if (!lines[yKey]) lines[yKey] = [];
+      lines[yKey].push(it);
+    }
+    const sortedYKeys = Object.keys(lines).map(Number).sort((a, b) => b - a);
+    for (const y of sortedYKeys) {
+      const sorted = lines[y].sort((a, b) => a.x - b.x);
+      fullText += sorted.map(it => it.str).join(' ') + '\n';
+    }
+  }
+  return fullText;
+}
+
+async function readPdfWithOcr(file, statusCb) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  let fullText = '';
+  const worker = await Tesseract.createWorker('eng', 1, {
+    logger: m => {
+      if (m.status && m.progress != null) {
+        statusCb(`${m.status} ${Math.round(m.progress * 100)}%`);
+      }
+    }
+  });
+
+  await worker.setParameters({
+    preserve_interword_spaces: '1',
+  });
+
+  for (let i = 1; i <= pdf.numPages; i++) {
+    statusCb(`Render hal ${i}/${pdf.numPages}`);
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 3.0 });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const { data: { text } } = await worker.recognize(canvas);
+    fullText += text + '\n';
+  }
+  await worker.terminate();
+  return fullText;
+}
+
+function findKeyword(text, keywords) {
+  const lower = text.toLowerCase();
+  for (const kw of keywords) {
+    const idx = lower.indexOf(kw.toLowerCase());
+    if (idx !== -1) return { idx, length: kw.length };
+  }
+  return null;
+}
+
+// Extract semua angka dari string. Return array of {raw, value, index}
+function extractNumbers(slice) {
+  const matches = [...slice.matchAll(/(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d+)/g)];
+  return matches.map(m => ({
+    raw: m[1],
+    value: parseFloat(m[1].replace(/,/g, '')),
+    index: m.index
+  })).filter(n => !isNaN(n.value));
+}
+
+// Coba koreksi angka berdasarkan range yang diharapkan
+function smartCorrectNumber(num, range) {
+  if (!range) return num;
+  const [min, max] = range;
+  if (num >= min && num <= max) return num;
+  // Coba bagi 10, 100, 1000
+  for (const div of [10, 100, 1000, 10000]) {
+    const c = num / div;
+    if (c >= min && c <= max) return c;
+  }
+  // Coba kali 10, 100
+  for (const mul of [10, 100]) {
+    const c = num * mul;
+    if (c >= min && c <= max) return c;
+  }
+  return null; // tidak bisa dikoreksi
+}
+
+// Pilih angka terbaik dari list, prioritaskan yang masuk range DAN punya desimal
+function pickBestNumber(numbers, range) {
+  if (!numbers.length) return null;
+  if (!range) return numbers[0].value;
+  const [min, max] = range;
+
+  // Kategorikan: angka dengan desimal vs integer tunggal
+  const inRangeDecimal = numbers.filter(n => 
+    n.value >= min && n.value <= max && n.raw.includes('.')
+  );
+  const inRangeInt = numbers.filter(n => 
+    n.value >= min && n.value <= max && !n.raw.includes('.')
+  );
+
+  // 1. Prioritas tertinggi: angka dengan desimal yang masuk range
+  if (inRangeDecimal.length > 0) return inRangeDecimal[0].value;
+
+  // 2. Coba koreksi tiap angka (mungkin ada decimal point yang hilang)
+  // Khususnya untuk integer pendek (1-2 digit) yang kemungkinan kehilangan desimal
+  for (const n of numbers) {
+    if (!n.raw.includes('.') && n.raw.length <= 2) {
+      // Skip integer tunggal/pendek untuk sementara, coba koreksi yang lain dulu
+      continue;
+    }
+    const c = smartCorrectNumber(n.value, range);
+    if (c !== null) return c;
+  }
+
+  // 3. Integer tunggal yang masuk range (last resort sebelum tebakan)
+  if (inRangeInt.length > 0) return inRangeInt[0].value;
+
+  // 4. Coba koreksi semua termasuk integer pendek
+  for (const n of numbers) {
+    const c = smartCorrectNumber(n.value, range);
+    if (c !== null) return c;
+  }
+
+  // 5. Last resort: ambil angka pertama
+  return numbers[0].value;
+}
+
+function parseRoqText(text, isOcr) {
+  const row = {};
+  for (const c of COLUMNS) row[c] = '';
+
+  // Normalisasi teks
+  let normalized = text
+    .replace(/[\u2080-\u2089]/g, m => String(m.charCodeAt(0) - 0x2080))
+    .replace(/[\u2070\u00B9\u00B2\u00B3\u2074-\u2079]/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+/g, ' ');
+
+  // === Origin Of Goods ===
+  let originMatch = normalized.match(/Origin\s*[Oo]f\s*Goods\s*[:\.]?\s*([A-Z0-9\s\-_.\/]+?)(?:\n|Quantity|Loading|$)/i);
+  if (originMatch) {
+    row['Origin Of Goods'] = originMatch[1].trim().replace(/\s+/g, ' ');
+  } else {
+    const stockpileMatch = normalized.match(/STOCKPILE\s+[A-Z0-9]+/i);
+    if (stockpileMatch) row['Origin Of Goods'] = stockpileMatch[0].trim().replace(/\s+/g, ' ');
+  }
+
+  // === Quantity ===
+  // Strategi 1 (prioritas): cari pola "<angka> Wet Metric Tons" — paling spesifik
+  // Pola angka: bisa dengan koma ribuan (3,254.92) atau tanpa (3254.92)
+  let qtyValue = null;
+  let qtyMatch = normalized.match(/([\d]{1,3}(?:[,.\s][\d]{3})*[,.][\d]{1,4}|\d+\.\d+|\d+)\s*Wet\s*Metric\s*Tons/i);
+  if (qtyMatch) {
+    // Bersihkan: hapus koma ribuan, tapi pertahankan titik desimal
+    let raw = qtyMatch[1];
+    // Jika ada lebih dari 1 koma/titik, anggap koma sebagai thousand sep, titik terakhir sebagai desimal
+    // Ganti koma yang diikuti exactly 3 digit dengan kosong (thousand separator)
+    raw = raw.replace(/,(\d{3})/g, '$1');
+    // Ganti spasi yang diikuti 3 digit (kalau OCR baca "3 254.92")
+    raw = raw.replace(/\s(\d{3})/g, '$1');
+    qtyValue = parseFloat(raw);
+  }
+
+  // Strategi 2 (fallback): cari pola "Quantity : <angka>"
+  if (qtyValue === null || isNaN(qtyValue)) {
+    qtyMatch = normalized.match(/Quantity\s*[:\.]?\s*([\d]{1,3}(?:[,.\s][\d]{3})*[,.][\d]{1,4}|\d+\.\d+|\d+)/i);
+    if (qtyMatch) {
+      let raw = qtyMatch[1];
+      raw = raw.replace(/,(\d{3})/g, '$1');
+      raw = raw.replace(/\s(\d{3})/g, '$1');
+      qtyValue = parseFloat(raw);
+    }
+  }
+
+  // Validasi: Quantity ROQ biasanya antara 100 - 500,000 WMT
+  if (qtyValue !== null && !isNaN(qtyValue)) {
+    if (qtyValue >= 50 && qtyValue <= 1000000) {
+      row['Quantity'] = qtyValue;
+    } else {
+      // Coba koreksi: kalau terlalu kecil mungkin titik desimal salah
+      // Misal: "3.25492" seharusnya "3254.92" (kali 1000)
+      for (const mul of [10, 100, 1000, 10000]) {
+        const corrected = qtyValue * mul;
+        if (corrected >= 50 && corrected <= 1000000) {
+          row['Quantity'] = corrected;
+          break;
+        }
+      }
+      // Atau kalau kebesaran (mis: "32549.2" jadi "3254.92")
+      if (row['Quantity'] === '') {
+        for (const div of [10, 100, 1000]) {
+          const corrected = qtyValue / div;
+          if (corrected >= 50 && corrected <= 1000000) {
+            row['Quantity'] = corrected;
+            break;
+          }
+        }
+      }
+      // Kalau masih gagal, ambil apa adanya
+      if (row['Quantity'] === '') row['Quantity'] = qtyValue;
+    }
+  }
+
+  // === Section parameter chemical ===
+  // Cari anchor "Calculated Average Chemical Analysis" atau "Parameter ... Result"
+  const anchorMatch = normalized.match(/Calculated\s*Average\s*Chemical\s*Analysis|Parameter\s+Result/i);
+  let chemSection = normalized;
+  if (anchorMatch) {
+    chemSection = normalized.substring(anchorMatch.index);
+  }
+
+  const lines = chemSection.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+  // ========== STRATEGI 1: KEYWORD MATCHING ==========
+  // Untuk setiap parameter, cari baris yang mengandung keyword dan ambil angka pertama
+  const matchedLineIndices = new Set(); // simpan baris yang sudah dipakai
+
+  for (const p of PARAM_ORDER) {
+    for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+      if (matchedLineIndices.has(lineIdx)) continue;
+      const line = lines[lineIdx];
+      const found = findKeyword(line, p.keywords);
+      if (!found) continue;
+
+      // Cek excludeIfNear
+      if (p.excludeIfNear) {
+        const lowerLine = line.toLowerCase();
+        const hasExclude = p.excludeIfNear.some(kw => lowerLine.includes(kw.toLowerCase()));
+        if (hasExclude) continue;
+      }
+
+      // Ambil teks setelah keyword, TAPI berhenti di "Percent" atau "AW." (method code)
+      // Ini penting karena PDF format: "Alumina, Al2O3   9.34   Percent (%)   AW.14.31AE012.IK"
+      // Tanpa stop, sistem bisa salah ambil angka 14.31 dari kode method
+      let afterKeyword = line.substring(found.idx + found.length);
+      // Stop sebelum "Percent", "AW.", "JIS", "ISO" (kemungkinan unit/method)
+      const stopMatch = afterKeyword.match(/\b(Percent|AW\.|JIS|ISO|Method|Unit)\b/i);
+      if (stopMatch) {
+        afterKeyword = afterKeyword.substring(0, stopMatch.index);
+      }
+
+      // Hapus karakter formula chemical yang sering rancu (subscript dibaca koma/titik oleh OCR)
+      // Contoh: "Al,O3" atau "Cr,03" — karakter ini jangan dianggap angka
+      // Hapus pattern "huruf,huruf" atau "huruf,angka" sebelum extract numbers
+      afterKeyword = afterKeyword.replace(/[A-Za-z],\s*[A-Za-z0-9]+/g, ' ');
+
+      const numbers = extractNumbers(afterKeyword);
+
+      if (numbers.length > 0) {
+        const best = pickBestNumber(numbers, p.range);
+        if (best !== null && row[p.col] === '') {
+          row[p.col] = best;
+          matchedLineIndices.add(lineIdx);
+          break;
+        }
+      }
+    }
+  }
+
+  // ========== STRATEGI 2: POSITIONAL FALLBACK ==========
+  // Untuk parameter yang masih kosong, coba pakai urutan baris.
+  // Asumsi: urutan parameter di PDF selalu sama dengan PARAM_ORDER.
+  // Jadi kalau Nickel ada di line 5 dan Iron ada di line 7, maka Cobalt harusnya di line 6.
+  
+  // Kumpulkan posisi line untuk parameter yang sudah berhasil di-match
+  const linePositions = {}; // col -> lineIdx
+  for (const p of PARAM_ORDER) {
+    if (row[p.col] !== '') {
+      // Cari ulang line idx-nya
+      for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        if (matchedLineIndices.has(lineIdx)) continue;
+      }
+      // Use the matched indices we tracked
+    }
+  }
+
+  // Re-scan lines untuk dapatkan urutan positional dari semua parameter yang ter-match
+  const orderedMatches = []; // {col, lineIdx, value}
+  for (const p of PARAM_ORDER) {
+    if (row[p.col] === '') continue;
+    // Cari line idx pertama yang memuat keyword ini (yang sudah diconsume)
+    for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+      const line = lines[lineIdx];
+      const found = findKeyword(line, p.keywords);
+      if (!found) continue;
+      if (p.excludeIfNear) {
+        const lowerLine = line.toLowerCase();
+        if (p.excludeIfNear.some(kw => lowerLine.includes(kw.toLowerCase()))) continue;
+      }
+      orderedMatches.push({ col: p.col, lineIdx, paramIdx: PARAM_ORDER.findIndex(x => x.col === p.col) });
+      break;
+    }
+  }
+
+  // Untuk parameter yang kosong, cari line di antara parameter sebelum dan sesudahnya
+  for (let i = 0; i < PARAM_ORDER.length; i++) {
+    const p = PARAM_ORDER[i];
+    if (row[p.col] !== '') continue;
+
+    // Cari parameter sebelum dan sesudah yang sudah ter-match
+    const before = orderedMatches.filter(m => m.paramIdx < i).pop();
+    const after = orderedMatches.find(m => m.paramIdx > i);
+
+    if (!before && !after) continue; // Tidak ada referensi
+
+    let candidateLines = [];
+    if (before && after) {
+      // Line di antara before.lineIdx dan after.lineIdx
+      for (let lIdx = before.lineIdx + 1; lIdx < after.lineIdx; lIdx++) {
+        candidateLines.push({ lineIdx: lIdx, line: lines[lIdx] });
+      }
+    } else if (before) {
+      // Setelah before, ambil 3 line setelahnya
+      for (let lIdx = before.lineIdx + 1; lIdx < Math.min(before.lineIdx + 4, lines.length); lIdx++) {
+        candidateLines.push({ lineIdx: lIdx, line: lines[lIdx] });
+      }
+    } else if (after) {
+      // Sebelum after, ambil 3 line sebelumnya
+      for (let lIdx = Math.max(0, after.lineIdx - 3); lIdx < after.lineIdx; lIdx++) {
+        candidateLines.push({ lineIdx: lIdx, line: lines[lIdx] });
+      }
+    }
+
+    // Untuk setiap candidate line, cari angka yang masuk range
+    for (const cl of candidateLines) {
+      if (matchedLineIndices.has(cl.lineIdx)) continue;
+      // Stop sebelum "Percent" / kode method, dan hapus pseudo-formula
+      let lineToScan = cl.line;
+      const stopMatch = lineToScan.match(/\b(Percent|AW\.|JIS|ISO|Method|Unit)\b/i);
+      if (stopMatch) lineToScan = lineToScan.substring(0, stopMatch.index);
+      lineToScan = lineToScan.replace(/[A-Za-z],\s*[A-Za-z0-9]+/g, ' ');
+
+      const numbers = extractNumbers(lineToScan);
+      if (!numbers.length) continue;
+      const best = pickBestNumber(numbers, p.range);
+      if (best !== null) {
+        // Validasi: best harus dalam range valid
+        if (p.range && (best >= p.range[0] && best <= p.range[1])) {
+          row[p.col] = best;
+          matchedLineIndices.add(cl.lineIdx);
+          orderedMatches.push({ col: p.col, lineIdx: cl.lineIdx, paramIdx: i });
+          orderedMatches.sort((a, b) => a.paramIdx - b.paramIdx);
+          break;
+        }
+      }
+    }
+  }
+
+  return row;
+}
+
+function renderResults() {
+  const stats = [
+    { label: 'PDF Berhasil', value: extractedRows.length },
+    { label: 'PDF Gagal', value: queuedFiles.filter(f => f.status === 'error').length },
+    { label: 'Total Quantity', value: extractedRows.reduce((s, r) => s + (Number(r['Quantity']) || 0), 0).toLocaleString('id-ID', { maximumFractionDigits: 2 }) },
+    { label: 'Avg Ni (%)', value: avg(extractedRows.map(r => r['Nickel, Ni'])).toFixed(2) }
+  ];
+  $('statGrid').innerHTML = stats.map(s =>
+    `<div class="stat-card"><div class="stat-label">${s.label}</div><div class="stat-value">${s.value}</div></div>`
+  ).join('');
+
+  const headerRow = '<tr>' + COLUMNS.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '<th>File</th></tr>';
+  const bodyRows = extractedRows.map((r, rowIdx) => {
+    const cells = COLUMNS.map((c) => {
+      const v = r[c];
+      const isNum = typeof v === 'number';
+      const isEmpty = v === '' || v == null;
+      return `<td class="editable ${isNum ? 'num' : ''} ${isEmpty ? 'empty-warn' : ''}" contenteditable="true" data-row="${rowIdx}" data-col="${escapeHtml(c)}" oninput="updateCell(this)">${isEmpty ? '' : escapeHtml(String(v))}</td>`;
+    }).join('');
+    return `<tr>${cells}<td style="color:#5f5e5a;">${escapeHtml(r['_filename'] || '')}${r._usedOcr ? ' <span style="color:#534ab7;">(OCR)</span>' : ''}</td></tr>`;
+  }).join('');
+  $('resultTable').innerHTML = headerRow + bodyRows;
+
+  $('rawText').textContent = extractedRows.map(r =>
+    `=== ${r._filename} ===\n${r._rawText}\n`
+  ).join('\n');
+}
+
+window.updateCell = function(td) {
+  const rowIdx = parseInt(td.dataset.row);
+  const col = td.dataset.col;
+  let val = td.textContent.trim();
+  if (val !== '' && !isNaN(parseFloat(val)) && isFinite(val)) val = parseFloat(val);
+  extractedRows[rowIdx][col] = val;
+  if (val !== '' && val != null) td.classList.remove('empty-warn');
+  else td.classList.add('empty-warn');
+};
+
+function avg(arr) {
+  const nums = arr.map(Number).filter(n => !isNaN(n));
+  return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
+}
+
+function downloadXlsx() {
+  const data = [COLUMNS];
+  for (const r of extractedRows) data.push(COLUMNS.map(c => r[c] === '' ? null : r[c]));
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws['!cols'] = COLUMNS.map(c => ({ wch: Math.max(c.length + 2, 12) }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'ROQ Data');
+  XLSX.writeFile(wb, `ROQ_Report_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+function downloadCsv() {
+  const rows = [COLUMNS];
+  for (const r of extractedRows) rows.push(COLUMNS.map(c => r[c] ?? ''));
+  const csv = rows.map(r => r.map(v => {
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }).join(',')).join('\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `ROQ_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+</body>
+</html>
